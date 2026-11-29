@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Kitchen</title><link rel="stylesheet" href="css/style.css"></head><body>
+<header class="top"><b>Kitchen</b><nav><span class="live on" id="cnt"></span><button class="mini" onclick="logout()">Log out</button></nav></header>
+<main><div class="grid2"><section><h2>To cook</h2><div id="todo"></div></section><section><h2>Cooking now</h2><div id="doing"></div></section></div></main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="js/config.js"></script>
+<script src="js/app.js"></script>
+<script>
+guard();let seen=0;
+const beep=()=>{try{const a=new AudioContext(),o=a.createOscillator();o.connect(a.destination);o.frequency.value=660;o.start();o.stop(a.currentTime+.3)}catch{}};
+const card=o=>`<div class="ord"><div class="row" style="margin:0"><b style="font-size:1.4rem">Table ${o.table_no}</b><span class="clk" data-t="${o.kitchen_at||o.created_at}">00:00</span></div>${o.items.map(i=>`<div class="big"><b>${i.qty} x</b>${i.name}</div>`).join('')}${o.note?`<p>Note: ${o.note}</p>`:''}<button class="btn" data-id="${o.id}" data-s="${o.status=='accepted'?'cooking':'ready'}">${o.status=='accepted'?'Start cooking':'Mark ready'}</button></div>`;
+async function load(){const{data}=await sb.from('orders').select('*').in('status',['accepted','cooking']);const o=(data||[]).sort((a,b)=>new Date(a.kitchen_at||a.created_at)-new Date(b.kitchen_at||b.created_at)),t=o.filter(x=>x.status=='accepted');
+if(t.length>seen)beep();seen=t.length;$('#todo').innerHTML=t.map(card).join('')||'<p class="empty">No orders waiting.</p>';$('#doing').innerHTML=o.filter(x=>x.status=='cooking').map(card).join('')||'<p class="empty">Nothing cooking.</p>';$('#cnt').textContent=o.length+' active'}
+document.body.onclick=async e=>{const b=e.target.closest('button[data-s]');if(!b)return;b.disabled=true;await sb.from('orders').update({status:b.dataset.s}).eq('id',b.dataset.id);load()};
+setInterval(()=>document.querySelectorAll('.clk').forEach(e=>{const s=Math.max(0,Math.floor((Date.now()-new Date(e.dataset.t))/1000));e.textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');e.className='clk'+(s>1200?' late':s>600?' warn':'')}),1000);
+load();setInterval(load,60000);sb.channel('k').on('postgres_changes',{event:'*',schema:'public',table:'orders'},load).subscribe();
+</script></body></html>
